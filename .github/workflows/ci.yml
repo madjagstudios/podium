@@ -13,6 +13,9 @@ on:
         default: false
 permissions:
   contents: read
+env:
+  # Exact on purpose: a bare major takes whatever the runner has cached, which can predate a security release.
+  EXPECTED_NODE: 22.24.0
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number && (github.event.action == 'edited' && (toJSON(github.event.changes) == toJSON(fromJSON(format('{{"title":{{"from":{0}}}}}', toJSON(github.event.changes.title.from)))) || toJSON(github.event.changes) == toJSON(fromJSON(format('{{"body":{{"from":{0}}}}}', toJSON(github.event.changes.body.from)))) || toJSON(github.event.changes) == toJSON(fromJSON(format('{{"title":{{"from":{0}}},"body":{{"from":{1}}}}}', toJSON(github.event.changes.title.from), toJSON(github.event.changes.body.from)))) || toJSON(github.event.changes) == toJSON(fromJSON(format('{{"body":{{"from":{0}}},"title":{{"from":{1}}}}}', toJSON(github.event.changes.body.from), toJSON(github.event.changes.title.from))))) && format('metadata-{0}', github.event.pull_request.number) || format('pr-{0}', github.event.pull_request.number)) || format('{0}-{1}-{2}', github.event_name, github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -36,7 +39,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ env.EXPECTED_NODE }}
+      - name: Check and record the Node version
+        shell: bash
+        run: |
+          echo "node $(node --version), npm $(npm --version)"
+          test "$(node --version)" = "v$EXPECTED_NODE"
       - id: policy
         run: node scripts/ci-policy.js
   test:
@@ -45,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The OSes differ where Podium works (paths, .cmd shims, process kills); one Node, the floor.
+        # The OSes differ where Podium works (paths, .cmd shims, process kills); one Node, a patched release of the oldest supported major.
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     env:
@@ -61,7 +69,12 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ env.EXPECTED_NODE }}
+      - name: Check and record the Node version
+        shell: bash
+        run: |
+          echo "node $(node --version), npm $(npm --version)"
+          test "$(node --version)" = "v$EXPECTED_NODE"
       - run: git config --global user.name ci && git config --global user.email ci@example.com
       - run: npm test
         env:
@@ -94,7 +107,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ env.EXPECTED_NODE }}
+      - name: Check and record the Node version
+        shell: bash
+        run: |
+          echo "node $(node --version), npm $(npm --version)"
+          test "$(node --version)" = "v$EXPECTED_NODE"
       - run: node scripts/ci-policy.js result
         env:
           PLAN_RESULT: ${{ needs.plan.result }}
